@@ -109,3 +109,9 @@ td{padding:10px;border-bottom:1px solid var(--rule);vertical-align:top}
   .stack td:empty{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.dots{display:inline-flex;gap:3px;vertical-align:middle}.dots i{width:9px;height:9px;border-radius:50%;background:var(--fly)}.dots i.hot{background:var(--rust)}
+.email label{display:grid;gap:6px;font-weight:500;font-size:14px;margin:12px 0}
+textarea{font:14px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:12px;width:100%;resize:vertical}
+textarea:focus-visible{outline:2px solid var(--done);outline-offset:2px}
+.row-actions{flex-wrap:wrap;align-items:center}

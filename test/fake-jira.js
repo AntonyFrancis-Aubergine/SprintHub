@@ -13,6 +13,7 @@ export function fakeJira() {
       summary: key + ' summary', issuetype: { name: type }, status: { name: status, statusCategory: { key: cat } },
       customfield_10031: pts, created: created + 'T10:00:00.000+0530', resolutiondate: resolved ? resolved + 'T10:00:00.000+0530' : null,
       parent: epic ? { fields: { summary: epic, issuetype: { hierarchyLevel: 1 } } } : undefined,
+      closedSprints: key === 'CR-3' ? [{ id: 70 }, { id: 71 }] : key === 'CR-5' ? [{ id: 71 }] : [],
     },
   });
   const routes = {
@@ -32,7 +33,18 @@ export function fakeJira() {
     '/rest/greenhopper/1.0/rapid/charts/sprintreport': (q) => q.get('sprintId') === '71'
       ? { contents: { completedIssues: Array(34).fill({ key: 'x' }), issuesNotCompletedInCurrentSprint: [{}, {}], puntedIssues: [], issueKeysAddedDuringSprint: { a: 1 } } }
       : { contents: { completedIssues: [{ key: 'CR-1', estimateStatistic: { statFieldValue: { value: 3 } } }, { key: 'CR-2', estimateStatistic: { statFieldValue: { value: 3 } } }], issuesNotCompletedInCurrentSprint: [{ key: 'CR-5', estimateStatistic: { statFieldValue: { value: 2 } } }], puntedIssues: [], issueKeysAddedDuringSprint: { 'CR-2': true }, completedIssuesEstimateSum: { value: 6 } } },
-    '/rest/api/3/search/jql': (q) => q.get('jql').includes('Bug')
+    '/rest/api/3/status': [{ name: 'To Do', statusCategory: { key: 'new' } }, { name: 'In Progress', statusCategory: { key: 'indeterminate' } }, { name: 'In Review', statusCategory: { key: 'indeterminate' } }, { name: 'Done', statusCategory: { key: 'done' } }],
+    '/rest/api/3/search/jql': (q) => q.get('jql').startsWith('sprint = ') ? { issues: [
+        { key: 'CR-1', fields: { created: '2026-11-10T10:00:00.000+0530', resolutiondate: '2026-11-23T10:00:00.000+0530', status: { name: 'Done', statusCategory: { key: 'done' } } },
+          changelog: { histories: [
+            { created: '2026-11-17T10:00:00.000+0530', items: [{ field: 'status', fromString: 'To Do', toString: 'In Progress' }] },
+            { created: '2026-11-20T10:00:00.000+0530', items: [{ field: 'status', fromString: 'In Progress', toString: 'In Review' }] },
+            { created: '2026-11-23T10:00:00.000+0530', items: [{ field: 'status', fromString: 'In Review', toString: 'Done' }] },
+          ] } },
+        { key: 'CR-3', fields: { created: '2026-10-12T10:00:00.000+0530', status: { name: 'In Review', statusCategory: { key: 'indeterminate' } } },
+          changelog: { histories: [{ created: '2026-11-17T10:00:00.000+0530', items: [{ field: 'status', fromString: 'To Do', toString: 'In Review' }] }] } },
+      ] }
+      : q.get('jql').includes('Bug')
       ? { issues: [{ fields: { created: '2026-10-12T10:00:00.000+0530' } }, { fields: { created: '2026-11-16T10:00:00.000+0530' } }, { fields: { created: '2026-09-01T10:00:00.000+0530', resolutiondate: '2026-09-29T10:00:00.000+0530' } }] }
       : { issues: [
           { fields: { parent: { fields: { summary: 'Growth Hive', issuetype: { hierarchyLevel: 1 } } }, status: { statusCategory: { key: 'done' } }, customfield_10031: 3 } },

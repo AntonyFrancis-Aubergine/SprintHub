@@ -42,6 +42,22 @@ test('builds a sprint report from Jira data', async () => {
   assert.match(r.headline, /CR Sprint 72 is at 6 of 8 estimated points and 2 of 6 issues done/);
   assert.ok(r.fixes.some((f) => /review/i.test(f.title)));
   assert.equal(r.sprints[0].name, 'CR Sprint 72');
+  // Scrum master views
+  assert.deepEqual(r.carryAging.map((c) => [c.key, c.sprints]), [['CR-3', 3], ['CR-5', 2]]);
+  assert.equal(r.history[0].sayDo, 278); // 50 done / 18 committed
+  assert.equal(r.sayDoAvg, 278);
+  assert.equal(r.flow.cycle.count, 1);
+  assert.equal(r.flow.cycle.median, 6); // In Progress 17 Nov -> resolved 23 Nov
+  const tis = Object.fromEntries(r.flow.timeInStatus.map((t) => [t.name, t.avgDays]));
+  assert.equal(tis['In Progress'], 3);
+  assert.equal(tis['To Do'], 21.5); // avg of CR-1 (7d) and CR-3 (36d)
+  assert.equal(r.flow.oldestOpen[0].key, 'CR-3');
+  assert.equal(r.nextSprint.name, 'CR Sprint 73');
+  assert.match(r.email.subject, /^Sprint 72 Summary - 16 Nov to 27 Nov$/);
+  assert.match(r.email.body, /Key Releases\n- 8\.1\.0: released to production on 23 Nov/);
+  assert.match(r.email.body, /Growth Hive\n- CR-1: CR-1 summary/);
+  assert.match(r.email.body, /Story Points Released: 6/);
+  assert.match(r.email.body, /Features Moved to CR Sprint 73\n- CR-3/);
 });
 
 test('reports bad credentials clearly', async () => {

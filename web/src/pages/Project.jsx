@@ -7,6 +7,7 @@ export default function Project({ id, sprintId, isAdmin }) {
   const [r, setR] = useState(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showEmail, setShowEmail] = useState(false);
 
   const load = (refresh = false) => {
     setBusy(true); setErr('');
@@ -44,8 +45,10 @@ export default function Project({ id, sprintId, isAdmin }) {
         <span className="pill">Updated {fmtTime(r.generatedAt)}</span>
         <button className="btn" onClick={() => load(true)} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh from Jira'}</button>
         <a className="btn" href={r.project.boardUrl} target="_blank" rel="noreferrer">Open in Jira</a>
+        {r.email && <button className="btn primary" onClick={() => setShowEmail((v) => !v)} aria-expanded={showEmail}>{showEmail ? 'Hide' : 'Draft'} sprint summary email</button>}
       </div>
       {err && <p className="error">{err}</p>}
+      {showEmail && r.email && <EmailDraft email={r.email} />}
 
       <section className="kpis" aria-label="Key figures">
         {k.pointsTotal > 0 && <Kpi big={<>{k.pointsDone}<small> / {k.pointsTotal}</small></>} label="Story points done" note={prev ? `Previous sprint: ${prev.completed}` : ''} />}
@@ -89,12 +92,18 @@ export default function Project({ id, sprintId, isAdmin }) {
           series={[{ key: 'committed', label: 'Committed', color: 'var(--grey)' }, { key: 'completed', label: 'Completed', color: 'var(--done)' }]}
           rows={r.history.map((h) => ({ label: shortSprint(h.name), short: shortSprint(h.name).replace('Sprint ', ''), tipTitle: `${h.name} · ${fmtDate(h.start)}–${fmtDate(h.end)}`, values: { committed: h.committed, completed: h.completed }, extra: [`${h.issuesDone} issues done · ${h.notDone} not done`, `${h.added} added mid-sprint`] }))}
         />
+        <h3>Say/do ratio and scope change</h3>
+        <p className="sum">{sayDoSummary(r)}</p>
+        <div className="legend"><span><i style={{ background: 'var(--fly)' }} />Issues added after sprint start</span><span><i style={{ background: 'var(--grey)' }} />Issues removed</span></div>
+        <GroupedBars height={220} valueLabels="none"
+          series={[{ key: 'added', label: 'Added mid-sprint', color: 'var(--fly)' }, { key: 'removed', label: 'Removed', color: 'var(--grey)' }]}
+          rows={r.history.map((h) => ({ label: shortSprint(h.name), short: shortSprint(h.name).replace('Sprint ', ''), tipTitle: h.name, values: { added: h.added, removed: h.removed }, extra: [h.sayDo === null ? 'Say/do: no commitment at start' : `Say/do: ${h.sayDo}%`] }))} />
         <div className="scroll">
           <table className="stack">
-            <thead><tr><th>Sprint</th><th>Dates</th><th className="n">Committed</th><th className="n">Completed</th><th className="n">Issues done</th><th className="n">Not done</th><th className="n">Added mid-sprint</th><th className="n">Removed</th></tr></thead>
+            <thead><tr><th>Sprint</th><th>Dates</th><th className="n">Committed</th><th className="n">Completed</th><th className="n">Say/do</th><th className="n">Issues done</th><th className="n">Not done</th><th className="n">Added mid-sprint</th><th className="n">Removed</th></tr></thead>
             <tbody>
               {r.history.slice().reverse().map((h) => (
-                <tr key={h.id}><td className="key">{h.name}{h.state === 'active' && <> <span className="tag fly">active</span></>}</td><td className="nowrap">{fmtDate(h.start)} – {fmtDate(h.end)}</td><td className="n">{h.committed}</td><td className="n">{h.completed}</td><td className="n">{h.issuesDone}</td><td className="n">{h.notDone}</td><td className="n">{h.added}</td><td className="n">{h.removed}</td></tr>
+                <tr key={h.id}><td className="key">{h.name}{h.state === 'active' && <> <span className="tag fly">active</span></>}</td><td className="nowrap">{fmtDate(h.start)} – {fmtDate(h.end)}</td><td className="n">{h.committed}</td><td className="n">{h.completed}</td><td className="n">{h.sayDo === null ? '—' : <span className={h.sayDo < 70 || h.sayDo > 130 ? 'dn' : ''}>{h.sayDo}%</span>}</td><td className="n">{h.issuesDone}</td><td className="n">{h.notDone}</td><td className="n">{h.added}</td><td className="n">{h.removed}</td></tr>
               ))}
             </tbody>
           </table>
@@ -106,6 +115,55 @@ export default function Project({ id, sprintId, isAdmin }) {
         <p className="sum">{featureSummary(r, unit)}</p>
         <div className="legend"><span><i style={{ background: 'var(--grey)' }} />Estimated {unit}</span><span><i style={{ background: 'var(--done)' }} />{r.featureMode === 'hours' ? 'Logged hours' : r.featureMode === 'points' ? 'Points delivered' : 'Issues done'}</span>{r.featureMode === 'hours' && <span><i style={{ background: 'var(--rust)' }} />Over estimate</span>}</div>
         {r.features.length ? <FeatureBars features={r.features} unit={unit} /> : <p className="muted">No issues in these sprints.</p>}
+      </section>
+
+      <section className="card" id="aging">
+        <h2>Carry-over aging: {r.carryAging.length ? `${r.carryAging.length} open issue${r.carryAging.length > 1 ? 's have' : ' has'} slipped from earlier sprints` : 'nothing has slipped from earlier sprints'}</h2>
+        <p className="sum">{r.carryAging.length ? `${(() => { const n = r.carryAging.filter((c) => c.sprints >= 3).length; return n === 1 ? '1 of them has' : `${n} of them have`; })()} been in 3 or more sprints. Issues that keep rolling over are usually too big, blocked, or not really a priority: split, unblock or drop them.` : 'Every open issue in this sprint is in its first sprint.'}</p>
+        {r.carryAging.length > 0 && (
+          <table className="stack">
+            <thead><tr><th>Key</th><th>Summary</th><th>Status</th><th>Sprints so far</th><th className="n">Points</th></tr></thead>
+            <tbody>
+              {r.carryAging.map((c) => (
+                <tr key={c.key}>
+                  <td className="key"><a href={`https://${r.project.site}/browse/${c.key}`} target="_blank" rel="noreferrer">{c.key}</a></td>
+                  <td>{c.summary}</td>
+                  <td><span className={`tag ${/review|qa|test/i.test(c.status) ? 'rev' : catClass[c.cat]}`}>{c.status}</span></td>
+                  <td className="nowrap"><span className="dots" aria-label={`${c.sprints} sprints`}>{Array.from({ length: Math.min(c.sprints, 8) }, (_, i) => <i key={i} className={c.sprints >= 3 ? 'hot' : ''} />)}</span> {c.sprints}</td>
+                  <td className="n">{c.points ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className="card" id="flow">
+        <h2>Flow: {r.flow.cycle.count ? `issues take ${r.flow.cycle.median} days from start to done (median)` : 'cycle time and time in status'}</h2>
+        <p className="sum">From the Jira status history of the {r.flow.covered} issues in {r.sprint.name}. Cycle time runs from the first move into an in-progress status to resolution.{r.flow.cycle.count ? ` 85% of finished issues took ${r.flow.cycle.p85} days or less.` : ' No issue in this sprint has gone from in progress to done yet.'}</p>
+        <div className="grid2">
+          <div>
+            <h3>Average days in each status</h3>
+            <div className="rows">
+              {r.flow.timeInStatus.map((t) => {
+                const max = Math.max(...r.flow.timeInStatus.map((x) => x.avgDays), 1);
+                return <div className="row" key={t.name}><span>{t.name}</span><div className="bar"><i style={{ width: (t.avgDays / max) * 100 + '%', background: /review|qa|test/i.test(t.name) ? 'var(--rust)' : t.cat === 'new' ? 'var(--grey)' : 'var(--fly)' }} /></div><span className="n">{t.avgDays}d</span></div>;
+              })}
+              {!r.flow.timeInStatus.length && <p className="muted">No status history available.</p>}
+            </div>
+          </div>
+          <div>
+            <h3>Oldest open items (days in current status)</h3>
+            <table>
+              <tbody>
+                {r.flow.oldestOpen.map((o) => (
+                  <tr key={o.key}><td className="key"><a href={`https://${r.project.site}/browse/${o.key}`} target="_blank" rel="noreferrer">{o.key}</a></td><td>{o.status}</td><td className="n">{o.days} days</td></tr>
+                ))}
+              </tbody>
+            </table>
+            {!r.flow.oldestOpen.length && <p className="muted">Nothing open.</p>}
+          </div>
+        </div>
       </section>
 
       <section className="card" id="bugs">
@@ -130,6 +188,9 @@ export default function Project({ id, sprintId, isAdmin }) {
           <dt>Completed</dt><dd>Story points of issues in a Done status when the sprint closed. For an active sprint, as of the last refresh.</dd>
           <dt>Still open / carried over</dt><dd>Sprint issues not in a Done status category.</dd>
           <dt>Feature-wise</dt><dd>Issues grouped by their epic across the last {r.history.length} sprints. {r.featureMode === 'hours' ? 'Estimated = original estimate, actual = time logged in Jira.' : r.featureMode === 'points' ? 'Jira has no time logged for this project, so estimated = story points planned and actual = story points of issues done.' : 'This board has no estimation field, so both bars count issues.'}</dd>
+          <dt>Say/do</dt><dd>Completed points ÷ committed points for a closed sprint. Blank when nothing was committed at sprint start.</dd>
+          <dt>Carry-over aging</dt><dd>How many sprints an open issue has been in, counting the current one (Jira's closed sprints on the issue + 1).</dd>
+          <dt>Cycle time</dt><dd>Days from an issue's first move into an in-progress status to its resolution. Time in status averages calendar days per status across this sprint's issues.</dd>
           <dt>Releases</dt><dd>Jira project versions with a release date in the window, plus unreleased versions.</dd>
         </dl>
       </section>
@@ -147,6 +208,37 @@ function velocitySummary(r) {
   const vals = closed.map((h) => h.completed);
   const zero = r.history.filter((h) => h.committed === 0 && h.hasReport).length;
   return `Completed points ranged from ${Math.min(...vals)} to ${Math.max(...vals)}, averaging ${r.kpis.avgAll}.${zero ? ` ${zero} sprint${zero > 1 ? 's' : ''} started with nothing committed, so committed vs completed isn't comparable for ${zero > 1 ? 'those' : 'that one'}.` : ''}`;
+}
+
+function sayDoSummary(r) {
+  const added = r.history.reduce((t, h) => t + h.added, 0);
+  const avgAdded = r.history.length ? Math.round(added / r.history.length) : 0;
+  const sd = r.sayDoAvg === null ? 'No closed sprint had committed points, so say/do can\u2019t be calculated.' : `Average say/do across closed sprints is ${r.sayDoAvg}% (completed ÷ committed points; 80–110% is healthy).`;
+  return `${sd} On average ${avgAdded} issues were added to each sprint after it started.`;
+}
+
+function EmailDraft({ email }) {
+  const [body, setBody] = useState(email.body);
+  const [copied, setCopied] = useState('');
+  useEffect(() => setBody(email.body), [email]);
+  const copy = async (text, what) => {
+    try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(''), 1500); } catch { setCopied('Copy failed: select the text and copy it'); }
+  };
+  const gmail = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(email.subject)}&body=${encodeURIComponent(body)}`;
+  return (
+    <section className="card email">
+      <h2>Sprint summary email</h2>
+      <p className="sum">Drafted from this report in your usual format. Edit anything below, then copy it or open it in Gmail.</p>
+      <label>Subject<input readOnly value={email.subject} onFocus={(e) => e.target.select()} /></label>
+      <label>Body<textarea value={body} onChange={(e) => setBody(e.target.value)} rows={Math.min(28, body.split('\n').length + 2)} /></label>
+      <div className="row-actions">
+        <button className="btn" onClick={() => copy(email.subject, 'Subject copied')}>Copy subject</button>
+        <button className="btn" onClick={() => copy(body, 'Body copied')}>Copy body</button>
+        <a className="btn primary" href={gmail} target="_blank" rel="noreferrer">Open in Gmail</a>
+        {copied && <span className="muted small" role="status">{copied}</span>}
+      </div>
+    </section>
+  );
 }
 
 function featureSummary(r, unit) {

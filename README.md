@@ -69,6 +69,28 @@ cd web && npm install && npm run demo      # http://localhost:5173
 
 Redeploy after any change with `npm run deploy`.
 
+## GitHub repo + automatic deploys (CI/CD)
+
+`.github/workflows/deploy.yml` runs on every push:
+
+- **Pull requests:** run the tests and the build.
+- **Pushes to `main`:** run the tests, build, and deploy to Cloudflare Pages.
+
+One-time setup:
+
+1. Create a **private** repo on GitHub (e.g. `sprint-hub`) and push this folder to it. `web/.env.local` is git-ignored, so the API key never goes into the repo.
+2. In the repo, go to **Settings → Secrets and variables → Actions → New repository secret** and add:
+
+   | Secret | Where to get it |
+   |---|---|
+   | `CLOUDFLARE_API_TOKEN` | Cloudflare dashboard → My Profile → API Tokens → Create Token → **Edit Cloudflare Workers** template (covers Pages) |
+   | `CLOUDFLARE_ACCOUNT_ID` | `npx wrangler whoami`, or the Account ID on the Cloudflare dashboard's Workers & Pages page |
+   | `VITE_FIREBASE_API_KEY` | The same value as in your `web/.env.local` |
+
+3. Push to `main`. You can watch the deploy in the repo's **Actions** tab.
+
+After that, change code, push, and it's live in about a minute. No more zips.
+
 ## Admins and access
 
 These are set in `wrangler.toml` under `[vars]`:
