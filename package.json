@@ -1,0 +1,14 @@
+{
+  "name": "sprint-hub",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "npm --prefix web run build",
+    "dev": "npm --prefix web run build && wrangler pages dev",
+    "deploy": "npm --prefix web run build && wrangler pages deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

@@ -1,0 +1,16 @@
+# Cloudflare Pages project for Sprint Hub (free plan).
+name = "sprint-hub"
+pages_build_output_dir = "web/dist"
+compatibility_date = "2026-11-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "auberginejiradashboards"
+ALLOWED_DOMAIN = "aubergine.co"
+ADMIN_EMAILS = "antony@aubergine.co"
+ANYONE_CAN_ADD_PROJECTS = "true"
+
+# Created with: npx wrangler kv namespace create SPRINTHUB
+# Paste the id it prints below.
+[[kv_namespaces]]
+binding = "SPRINTHUB"
+id = "9cd229f0b0cd4ebc8ab6b0c7dac21990"
