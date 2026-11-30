@@ -13,6 +13,7 @@ export function fakeClickUp() {
     task('a2', 'Badge API', 'in review', 'custom', 3, '2026-10-20', null, { parent: 'p1' }),
     task('b1', 'Stats tab', 'complete', 'closed', 3, '2026-11-17', '2026-11-23', { custom_fields: [{ name: 'Epic', type: 'drop_down', value: 0, type_config: { options: [{ orderindex: 0, name: 'Growth Hive' }] } }] }),
     task('b2', 'Crash on save', 'to do', 'open', null, '2026-11-18', null, { tags: [{ name: 'bug' }] }),
+    task('b1s', 'Stats tab: export CSV', 'to do', 'open', null, '2026-11-19', null, { parent: 'b1' }),
   ];
   const routes = {
     '/user': { user: { username: 'Antony Francis', email: 'antony@aubergine.co' } },
@@ -25,7 +26,7 @@ export function fakeClickUp() {
     ] },
     '/list/701': { id: '701', name: 'Sprint 1', folder: { id: '90110', hidden: false }, space: { id: '90100' } },
     '/list/701/task': { tasks: s1, last_page: true },
-    '/list/702/task': { tasks: s2, last_page: true },
+    '/list/702/task': (q) => ({ tasks: q.get('subtasks') === 'true' ? s2 : s2.filter((t) => !t.parent || t.id === 'a2'), last_page: true }),
     '/list/703/task': { tasks: [], last_page: true },
     '/team/9012345/custom_item': { custom_items: [] },
     '/task/bulk_time_in_status/task_ids': {

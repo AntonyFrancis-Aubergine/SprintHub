@@ -31,12 +31,17 @@ test('builds a sprint report from a ClickUp sprint folder', async () => {
   assert.equal(r.source, 'clickup');
   assert.equal(r.sprint.name, 'Sprint 2 (11/16 - 11/27)');
   assert.equal(r.nextSprint.name, 'Sprint 3');
-  assert.equal(r.kpis.issuesTotal, 3);
+  assert.equal(r.kpis.issuesTotal, 4);
   assert.equal(r.kpis.issuesDone, 1);
   assert.equal(r.kpis.pointsDone, 3);
   assert.equal(r.kpis.pointsTotal, 6);
+  const sub = r.issues.find((i) => i.key === 'b1s');
+  assert.ok(sub, 'subtasks are fetched');
+  assert.equal(sub.parentKey, 'b1');
+  assert.equal(sub.parentSummary, 'Stats tab');
+  assert.equal(sub.epic, 'Growth Hive'); // inherits parent's Epic field
   assert.equal(r.kpis.openBugs, 1);
-  assert.deepEqual(r.history.map((h) => [h.committed, h.completed, h.added]), [[8, 5, 0], [3, 3, 2]]);
+  assert.deepEqual(r.history.map((h) => [h.committed, h.completed, h.added]), [[8, 5, 0], [3, 3, 3]]);
   assert.deepEqual(r.carryAging.map((c) => [c.key, c.sprints]), [['a2', 2]]);
   assert.equal(r.issues.find((i) => i.key === 'b1').epic, 'Growth Hive');
   assert.equal(r.issues.find((i) => i.key === 'a2').epic, 'Badges');

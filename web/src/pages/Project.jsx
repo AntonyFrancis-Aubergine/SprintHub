@@ -255,8 +255,9 @@ function SprintIssues({ r }) {
   const k = r.kpis;
   const bugs = r.issues.filter((i) => /bug|defect/i.test(i.type)).length;
   const list = useMemo(() => r.issues.filter((i) =>
-    f === 'all' || (f === 'open' && i.cat !== 'done') || (f === 'done' && i.cat === 'done') || (f === 'bug' && /bug|defect/i.test(i.type))), [r, f]);
-  const filters = [['all', `All ${k.issuesTotal}`], ['open', `${r.sprint.state === 'active' ? 'Open' : 'Carried over'} ${k.carryOver}`], ['bug', `Bugs ${bugs}`], ['done', `Done ${k.issuesDone}`]];
+    f === 'all' || (f === 'open' && i.cat !== 'done') || (f === 'done' && i.cat === 'done') || (f === 'bug' && /bug|defect/i.test(i.type)) || (f === 'sub' && i.parentKey)), [r, f]);
+  const subs = r.issues.filter((i) => i.parentKey).length;
+  const filters = [['all', `All ${k.issuesTotal}`], ['open', `${r.sprint.state === 'active' ? 'Open' : 'Carried over'} ${k.carryOver}`], ['bug', `Bugs ${bugs}`], ['done', `Done ${k.issuesDone}`], ...(subs ? [['sub', `Subtasks ${subs}`]] : [])];
   const color = (c) => (c === 'done' ? 'var(--done)' : c === 'indeterminate' ? 'var(--fly)' : 'var(--grey)');
   return (
     <section className="card" id="sprint">
@@ -283,7 +284,7 @@ function SprintIssues({ r }) {
           {list.map((i) => (
             <tr key={i.key}>
               <td className="key"><a href={i.url} target="_blank" rel="noreferrer">{i.key}</a></td>
-              <td>{i.summary}</td><td>{i.type}</td>
+              <td>{i.parentKey && <span className="sub muted small">↳ Subtask of {i.parentSummary || i.parentKey}</span>}{i.summary}</td><td>{i.type}</td>
               <td><span className={`tag ${/review|qa|test/i.test(i.status) && i.cat !== 'done' ? 'rev' : catClass[i.cat]}`}>{i.status}</span></td>
               <td>{i.assignee}</td><td>{i.epic || '—'}</td><td className="n">{i.points ?? '—'}</td>
             </tr>

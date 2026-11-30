@@ -115,3 +115,4 @@ td{padding:10px;border-bottom:1px solid var(--rule);vertical-align:top}
 textarea{font:14px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:12px;width:100%;resize:vertical}
 textarea:focus-visible{outline:2px solid var(--done);outline-offset:2px}
 .row-actions{flex-wrap:wrap;align-items:center}
+.sub{display:block;margin-bottom:2px}
