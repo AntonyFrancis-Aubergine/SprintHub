@@ -16,29 +16,30 @@ export default function Settings() {
       <div className="pagehead"><div><div className="kicker">Admin</div><h1>Settings</h1></div></div>
 
       <section className="card">
-        <h2>Jira connections</h2>
-        <p className="sum">Sprint Hub reads Jira with one Atlassian account per site. Use an account that can see every board you'll add. The API token is stored on the server and never sent back to the browser.</p>
+        <h2>Connections</h2>
+        <p className="sum">Sprint Hub reads Jira with one Atlassian account per site, and ClickUp with one personal API token (it covers every workspace that token can see). Tokens are stored on the server and never sent back to the browser.</p>
         {err && <p className="error">{err}</p>}
         {conns && conns.length > 0 && (
           <table className="stack">
-            <thead><tr><th>Jira site</th><th>Account</th><th>Added by</th><th></th></tr></thead>
+            <thead><tr><th>Source</th><th>Account</th><th>Added by</th><th></th></tr></thead>
             <tbody>
               {conns.map((c) => (
-                <tr key={c.site}><td className="key">{c.site}</td><td>{c.accountName || c.email}<div className="muted small">{c.email}</div></td><td>{c.addedBy || '—'}</td>
-                  <td><button className="link danger" onClick={() => api.removeConnection(c.site).then(load)}>Remove</button></td></tr>
+                <tr key={c.id || c.site}><td className="key">{c.site}</td><td>{c.accountName || c.email}<div className="muted small">{c.email}</div></td><td>{c.addedBy || '—'}</td>
+                  <td><button className="link danger" onClick={() => api.removeConnection(c.id || c.site).then(load)}>Remove</button></td></tr>
               ))}
             </tbody>
           </table>
         )}
         {conns && conns.length === 0 && <p className="muted">No connections yet. Add one below before adding projects.</p>}
         <ConnectionForm onSaved={load} />
+        <ClickUpForm onSaved={load} />
       </section>
 
       <section className="card">
         <h2>Projects</h2>
-        <p className="sum">Rename or remove projects. Removing a project only removes it from Sprint Hub, not from Jira.</p>
+        <p className="sum">Rename or remove projects. Removing a project only removes it from Sprint Hub, not from Jira or ClickUp.</p>
         <table className="stack">
-          <thead><tr><th>Name</th><th>Jira board</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Board / folder</th><th></th></tr></thead>
           <tbody>
             {projects.map((p) => (
               <tr key={p.id}>
@@ -82,7 +83,7 @@ function ConnectionForm({ onSaved }) {
   };
   return (
     <form className="addform" onSubmit={submit}>
-      <h3>Add or update a connection</h3>
+      <h3>Add a Jira connection</h3>
       <div className="formgrid">
         <label>Jira site<input required value={site} onChange={(e) => setSite(e.target.value)} placeholder="yourteam.atlassian.net" /></label>
         <label>Atlassian account email<input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@aubergine.co" /></label>
@@ -91,6 +92,31 @@ function ConnectionForm({ onSaved }) {
       <p className="muted small">Create a token at <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noreferrer">id.atlassian.com → Security → API tokens</a>. Sprint Hub only reads from Jira.</p>
       {msg && <p className={msg.ok ? 'ok' : 'error'}>{msg.text}</p>}
       <button className="btn primary" disabled={busy}>{busy ? 'Testing connection…' : 'Save connection'}</button>
+    </form>
+  );
+}
+
+function ClickUpForm({ onSaved }) {
+  const [token, setToken] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true); setMsg(null);
+    try {
+      const r = await api.saveClickUpConnection(token);
+      setMsg({ ok: true, text: `Connected to ClickUp as ${r.accountName}: ${r.workspaces.join(', ')}.` });
+      setToken(''); onSaved();
+    } catch (x) { setMsg({ ok: false, text: x.message }); }
+    setBusy(false);
+  };
+  return (
+    <form className="addform" onSubmit={submit}>
+      <h3>Add a ClickUp connection</h3>
+      <label>ClickUp personal API token<input required type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="pk_…" /></label>
+      <p className="muted small">In ClickUp: avatar (bottom left) → Settings → Apps → API Token → Generate, then copy it. Sprint Hub only reads from ClickUp.</p>
+      {msg && <p className={msg.ok ? 'ok' : 'error'}>{msg.text}</p>}
+      <button className="btn primary" disabled={busy}>{busy ? 'Testing token…' : 'Save ClickUp connection'}</button>
     </form>
   );
 }

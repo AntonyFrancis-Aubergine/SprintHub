@@ -1,6 +1,6 @@
 # Sprint Hub
 
-Live Jira sprint reports for every Aubergine project, in one place. It runs entirely on free tiers:
+Live sprint reports for every Aubergine project, from **Jira** or **ClickUp**, in one place. It runs entirely on free tiers:
 
 - **Cloudflare Pages** hosts the site, and its **Pages Functions** call Jira live (free plan: 100,000 requests a day).
 - **Cloudflare KV** stores the project list, Jira connections and a short-lived report cache.
@@ -99,6 +99,24 @@ These are set in `wrangler.toml` under `[vars]`:
 - `ADMIN_EMAILS`: comma-separated. Admins can add or remove projects and Jira connections. Everyone else on the domain can view.
 
 Redeploy after changing them.
+
+## ClickUp projects
+
+1. **Settings → Add a ClickUp connection:** paste a personal API token (ClickUp → avatar → Settings → Apps → API Token). One token covers every workspace it can see.
+2. **Add project:** paste the link of the **sprint folder**, e.g. `https://app.clickup.com/1234567/v/f/9011111/9010000`. A link to any sprint list inside it, or a board view of it, works too.
+
+How ClickUp maps onto the report:
+
+| Report | ClickUp source |
+|---|---|
+| Sprints | Lists in the folder, ordered by their start date (Sprints ClickApp) |
+| Points | Sprint Points ClickApp (`points`) |
+| Feature / epic | A custom field named Epic, Feature or Module; otherwise the parent task |
+| Estimated vs actual | Time estimate vs time tracked, if the team tracks time |
+| Committed | Points of tasks that existed at sprint start. ClickUp keeps no sprint snapshot. |
+| Carry-over aging | How many recent sprint lists a task is in (tasks in multiple lists) |
+| Flow | Time in Status ClickApp |
+| Releases | Not available. ClickUp has no Jira-style versions, so the section is hidden. |
 
 ## Adding more projects
 

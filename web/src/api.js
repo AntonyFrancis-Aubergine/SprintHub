@@ -47,7 +47,7 @@ const demoState = {
   projects: [
     { ...demoReport.project, summary: { sprint: demoReport.sprint, kpis: demoReport.kpis, generatedAt: demoReport.generatedAt } },
   ],
-  connections: [{ site: 'clockifyreports.atlassian.net', email: 'antony@aubergine.co', accountName: 'Antony Francis' }],
+  connections: [{ id: 'clockifyreports.atlassian.net', source: 'jira', site: 'clockifyreports.atlassian.net', email: 'antony@aubergine.co', accountName: 'Antony Francis' }],
 };
 const wait = (v, ms = 250) => new Promise((r) => setTimeout(() => r(structuredClone(v)), ms));
 
@@ -75,6 +75,7 @@ function demoCall(name, data) {
     case 'addProject':
       return Promise.reject(new Error('Demo mode: adding projects works once Sprint Hub is deployed to Firebase.'));
     case 'saveConnection':
+    case 'saveClickUpConnection':
       return Promise.reject(new Error('Demo mode: Jira connections are saved once Sprint Hub is deployed to Firebase.'));
     default: return wait({ ok: true });
   }
@@ -89,5 +90,6 @@ export const api = {
   renameProject: (projectId, name) => call('renameProject', { projectId, name }),
   listConnections: () => call('listConnections'),
   saveConnection: (site, email, token) => call('saveConnection', { site, email, token }),
-  removeConnection: (site) => call('removeConnection', { site }),
+  saveClickUpConnection: (token) => call('saveClickUpConnection', { token }),
+  removeConnection: (id) => call('removeConnection', { id }),
 };

@@ -4,6 +4,7 @@ import { webcrypto } from 'node:crypto';
 import { handle } from '../lib/api.js';
 import { _resetJwksCache } from '../lib/auth.js';
 import { fakeJira } from './fake-jira.js';
+import { fakeClickUp } from './fake-clickup.js';
 
 const PROJECT = 'auberginejiradashboards';
 const env = { FIREBASE_PROJECT_ID: PROJECT, ALLOWED_DOMAIN: 'aubergine.co', ADMIN_EMAILS: 'antony@aubergine.co' };
@@ -36,9 +37,11 @@ async function idToken(claims = {}) {
 
 function deps() {
   const jira = fakeJira();
+  const clickup = fakeClickUp();
   return {
     fetch: async (url, opts) => {
       if (String(url).startsWith('https://www.googleapis.com/')) return { ok: true, headers: new Headers({ 'cache-control': 'max-age=600' }), json: async () => ({ keys: [jwk] }) };
+      if (String(url).startsWith('https://api.clickup.com/')) return clickup(url, opts);
       return jira(url, opts);
     },
   };
@@ -114,4 +117,27 @@ test('ANYONE_CAN_ADD_PROJECTS lets viewers add projects but not manage connectio
   const added = await call(e, 'addProject', { url: 'https://clockifyreports.atlassian.net/jira/software/projects/CR/boards/2' }, viewer);
   assert.equal(added.status, 200);
   assert.equal((await call(e, 'removeProject', { projectId: 'clockifyreports-2' }, viewer)).status, 403);
+});
+
+test('ClickUp: save token, add a sprint folder by link, load its report', async () => {
+  _resetJwksCache();
+  const kv = memoryKV();
+  const e = { ...env, ANYONE_CAN_ADD_PROJECTS: 'true', SPRINTHUB: kv };
+  const admin = await idToken();
+  const viewer = await idToken({ email: 'senior@aubergine.co' });
+  const url = 'https://app.clickup.com/9012345/v/f/90110/90100';
+  assert.equal((await call(e, 'addProject', { url }, viewer)).status, 412);
+  assert.equal((await call(e, 'saveClickUpConnection', { token: 'pk_test' }, viewer)).status, 403);
+  const saved = await call(e, 'saveClickUpConnection', { token: 'pk_test' }, admin);
+  assert.deepEqual(saved.body, { workspaces: ['Aubergine'], accountName: 'Antony Francis' });
+  const conns = await call(e, 'listConnections', {}, admin);
+  assert.equal(conns.body.connections[0].site, 'ClickUp · Aubergine');
+  assert.equal(JSON.stringify(conns.body).includes('pk_test'), false);
+  const added = await call(e, 'addProject', { url, name: 'Cubii' }, viewer);
+  assert.equal(added.status, 200);
+  assert.deepEqual([added.body.id, added.body.source, added.body.name], ['clickup-90110', 'clickup', 'Cubii']);
+  const rep = await call(e, 'getReport', { projectId: 'clickup-90110' }, viewer);
+  assert.equal(rep.status, 200);
+  assert.equal(rep.body.source, 'clickup');
+  assert.ok(rep.body.sprint.name.startsWith('Sprint'));
 });

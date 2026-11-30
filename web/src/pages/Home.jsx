@@ -47,7 +47,7 @@ function ProjectCard({ p }) {
     <a className="pcard" href={`#/p/${p.id}`}>
       <div className="pcard-top">
         <h2>{p.name}</h2>
-        <span className="muted small">{p.projectKey || p.boardName} · {p.site.replace('.atlassian.net', '')}</span>
+        <span className="muted small">{p.source === 'clickup' ? `ClickUp · ${p.boardName}` : `Jira · ${p.projectKey || p.boardName} · ${p.site.replace('.atlassian.net', '')}`}</span>
       </div>
       {p.error && <p className="error small">{p.error}</p>}
       {s && (
@@ -83,12 +83,12 @@ function AddProject({ onDone, isAdmin }) {
   return (
     <form className="card addform" onSubmit={submit}>
       <h2>Add a project</h2>
-      <p className="muted">Open the project's sprint board in Jira and copy the URL from the address bar. Example: https://yourteam.atlassian.net/jira/software/projects/CR/boards/2</p>
-      <label>Jira board link<input required type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…atlassian.net/jira/software/projects/KEY/boards/ID" /></label>
-      <label>Display name <span className="muted">(optional, defaults to the Jira project name)</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Cubii" /></label>
+      <p className="muted">Paste a <b>Jira</b> sprint board link (https://yourteam.atlassian.net/jira/software/projects/CR/boards/2) or a <b>ClickUp</b> sprint folder link (https://app.clickup.com/1234567/v/f/9011111/9010000). A link to any sprint list inside the folder works too.</p>
+      <label>Jira board or ClickUp folder link<input required type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…atlassian.net/… or https://app.clickup.com/…" /></label>
+      <label>Display name <span className="muted">(optional, defaults to the Jira project or ClickUp folder name)</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Cubii" /></label>
       {err && <p className="error">{err} {/connection/i.test(err) && isAdmin && <a href="#/settings">Open Settings</a>}</p>}
       <div className="row-actions">
-        <button className="btn primary" disabled={busy}>{busy ? 'Checking Jira…' : 'Add project'}</button>
+        <button className="btn primary" disabled={busy}>{busy ? 'Checking…' : 'Add project'}</button>
         <button type="button" className="btn" onClick={() => onDone(null)}>Cancel</button>
       </div>
     </form>
