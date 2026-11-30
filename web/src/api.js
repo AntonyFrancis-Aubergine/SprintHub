@@ -84,7 +84,7 @@ function demoCall(name, data) {
 export const api = {
   whoami: () => call('whoami'),
   listProjects: () => call('listProjects'),
-  getReport: (projectId, sprintId, refresh) => call('getReport', { projectId, sprintId, refresh }),
+  getReport: (projectId, sprintId, refresh, weeks) => call('getReport', { projectId, sprintId, refresh, weeks }),
   addProject: (url, name) => call('addProject', { url, name }),
   removeProject: (projectId) => call('removeProject', { projectId }),
   renameProject: (projectId, name) => call('renameProject', { projectId, name }),

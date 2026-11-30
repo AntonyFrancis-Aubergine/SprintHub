@@ -94,14 +94,14 @@ test('admin flow: connection, add project by link, report, card summary', async 
   const rep = await call(e, 'getReport', { projectId: 'clockifyreports-2' }, viewer);
   assert.equal(rep.status, 200);
   assert.equal(rep.body.sprint.name, 'CR Sprint 72');
-  assert.ok(kv.m.has('cache:clockifyreports-2:current'));
+  assert.ok(kv.m.has('cache:clockifyreports-2:current:4'));
 
   const cards = await call(e, 'listProjects', {}, viewer);
   assert.equal(cards.body.projects[0].summary.kpis.issuesTotal, 6);
 
   assert.equal((await call(e, 'renameProject', { projectId: 'clockifyreports-2', name: 'Nexus' }, admin)).status, 200);
   assert.equal((await call(e, 'removeProject', { projectId: 'clockifyreports-2' }, admin)).status, 200);
-  assert.equal(kv.m.has('cache:clockifyreports-2:current'), false);
+  assert.equal(kv.m.has('cache:clockifyreports-2:current:4'), false);
   assert.equal((await call(e, 'listProjects', {}, viewer)).body.projects.length, 0);
 });
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
-import { GroupedBars, FeatureBars, ReleaseTimeline } from '../components/Charts.jsx';
+import { GroupedBars, FeatureBars, ReleaseTimeline, StackedArea, CycleScatter } from '../components/Charts.jsx';
 import { fmtDate, fmtTime, shortSprint, catClass } from '../components/util.js';
 
 export default function Project({ id, sprintId, isAdmin }) {
@@ -8,17 +8,20 @@ export default function Project({ id, sprintId, isAdmin }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [showEmail, setShowEmail] = useState(false);
+  const [weeks, setWeeks] = useState(4);
 
   const load = (refresh = false) => {
     setBusy(true); setErr('');
-    return api.getReport(id, sprintId ? Number(sprintId) : null, refresh)
+    return api.getReport(id, sprintId ? Number(sprintId) : null, refresh, weeks)
       .then(setR).catch((e) => setErr(e.message)).finally(() => setBusy(false));
   };
-  useEffect(() => { setR(null); load(); }, [id, sprintId]);
+  useEffect(() => { setR(null); load(); }, [id, sprintId, weeks]);
 
   if (err && !r) return <div className="card"><p className="error">{err}</p><a href="#/">Back to projects</a></div>;
   if (!r) return <div className="card skeleton tall" aria-busy="true" />;
   if (r.empty) return <div className="card"><h1>{r.project.name}</h1><p className="muted">This board has no started sprints yet.</p></div>;
+
+  if (r.mode === 'kanban') return <Kanban r={r} weeks={weeks} setWeeks={setWeeks} busy={busy} err={err} onRefresh={() => load(true)} showEmail={showEmail} setShowEmail={setShowEmail} />;
 
   const k = r.kpis, s = r.sprint, prev = r.prev;
   const cu = r.source === 'clickup';
@@ -218,7 +221,7 @@ function sayDoSummary(r) {
   return `${sd} On average ${avgAdded} issues were added to each sprint after it started.`;
 }
 
-function EmailDraft({ email }) {
+function EmailDraft({ email, title = 'Sprint summary email' }) {
   const [body, setBody] = useState(email.body);
   const [copied, setCopied] = useState('');
   useEffect(() => setBody(email.body), [email]);
@@ -228,7 +231,7 @@ function EmailDraft({ email }) {
   const gmail = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(email.subject)}&body=${encodeURIComponent(body)}`;
   return (
     <section className="card email">
-      <h2>Sprint summary email</h2>
+      <h2>{title}</h2>
       <p className="sum">Drafted from this report in your usual format. Edit anything below, then copy it or open it in Gmail.</p>
       <label>Subject<input readOnly value={email.subject} onFocus={(e) => e.target.select()} /></label>
       <label>Body<textarea value={body} onChange={(e) => setBody(e.target.value)} rows={Math.min(28, body.split('\n').length + 2)} /></label>
@@ -292,5 +295,196 @@ function SprintIssues({ r }) {
         </tbody>
       </table>
     </section>
+  );
+}
+
+const GROUP_COLORS = { 'To do': 'var(--grey)', 'In progress': 'var(--fly)', 'Review / QA': 'var(--rust)', Done: 'var(--done)' };
+
+function Kanban({ r, weeks, setWeeks, busy, err, onRefresh, showEmail, setShowEmail }) {
+  const k = r.kpis;
+  const cu = r.source === 'clickup';
+  const tool = cu ? 'ClickUp' : 'Jira';
+  const maxAge = Math.max(1, ...r.aging.map((a) => a.ageDays), r.cycle.p85 || 0);
+  return (
+    <article>
+      <div className="crumbs"><a href="#/">Projects</a> / {r.project.name}</div>
+      <div className="pagehead">
+        <div>
+          <div className="kicker">{r.project.name} · {tool} · Kanban flow report</div>
+          <h1>{r.headline}</h1>
+          <p className="lede">{r.lede}</p>
+        </div>
+      </div>
+      <div className="toolbar">
+        <label className="sel">
+          <span className="sr">Period</span>
+          <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
+            {[1, 2, 4, 8, 12].map((w) => <option key={w} value={w}>Last {w === 1 ? 'week' : `${w} weeks`}</option>)}
+          </select>
+        </label>
+        <span className="pill">{fmtDate(r.period.start)} – {fmtDate(r.period.end, true)}</span>
+        <span className="pill">Updated {fmtTime(r.generatedAt)}</span>
+        <button className="btn" onClick={onRefresh} disabled={busy}>{busy ? 'Refreshing…' : `Refresh from ${tool}`}</button>
+        <a className="btn" href={r.project.boardUrl} target="_blank" rel="noreferrer">Open in {tool}</a>
+        <button className="btn primary" onClick={() => setShowEmail((v) => !v)} aria-expanded={showEmail}>{showEmail ? 'Hide' : 'Draft'} update email</button>
+      </div>
+      {err && <p className="error">{err}</p>}
+      {showEmail && <EmailDraft email={r.email} title="Project update email" />}
+
+      <section className="kpis" aria-label="Key figures">
+        <Kpi big={k.throughput} label="Items finished" note={`Previous period: ${k.throughputPrev}`} bad={k.throughput < k.throughputPrev} />
+        <Kpi big={k.avgThroughput} label="Avg per week" note="Throughput" />
+        <Kpi big={k.cycleMedian === null ? '—' : <>{k.cycleMedian}<small> d</small></>} label="Median cycle time" note={k.cycleP85 === null ? '' : `85% within ${k.cycleP85} days`} />
+        <Kpi big={k.wip} label="Work in progress" note={k.inReview ? `${k.inReview} in review or QA` : ''} />
+        <Kpi big={k.agingOver} label="Aging items" note="Older than 85% of finished work" bad={k.agingOver > 0} />
+        <Kpi big={k.created} label="New items added" note={k.created > k.throughput ? 'More than finished' : 'Within throughput'} bad={k.created > k.throughput} />
+      </section>
+
+      <section className="card" id="status">
+        <h2>Where the {k.open} open items stand</h2>
+        <div className="grid2">
+          <div className="rows">
+            {r.wipByStatus.map((x) => (
+              <div className="row" key={x.name}><span>{x.name}</span><div className="bar"><i style={{ width: (x.count / Math.max(1, k.open)) * 100 + '%', background: GROUP_COLORS[x.group] }} /></div><span className="n">{x.count}</span></div>
+            ))}
+          </div>
+          <div>
+            <div className="rows">
+              {r.wipByPerson.length ? r.wipByPerson.map((x) => (
+                <div className="row" key={x.name}><span>{x.name}</span><div className="bar"><i style={{ width: (x.count / Math.max(1, k.wip)) * 100 + '%', background: 'var(--fly)' }} /></div><span className="n">{x.count}</span></div>
+              )) : <p className="muted">Nobody has work in progress.</p>}
+            </div>
+            <p className="muted small">In-progress items per person.</p>
+          </div>
+        </div>
+        <KanbanIssues r={r} />
+      </section>
+
+      <section className="card" id="throughput">
+        <h2>Throughput: {k.avgThroughput} items a week</h2>
+        <p className="sum">Items finished per week over the last 12 weeks (the current week is still in progress). Throughput is the Kanban equivalent of velocity.</p>
+        <GroupedBars height={240} series={[{ key: 'done', label: 'Finished', color: 'var(--done)' }]}
+          rows={r.weekly.map((w, i) => ({ label: w.label, short: w.label.split(' ')[0], tipTitle: `Week of ${w.label}${i === r.weekly.length - 1 ? ' (in progress)' : ''}`, values: { done: w.done } }))} />
+      </section>
+
+      <section className="card" id="cfd">
+        <h2>Cumulative flow</h2>
+        <p className="sum">Items in each stage, day by day, for the selected period. Parallel bands mean steady flow; a widening band shows where work is piling up.</p>
+        <div className="legend">{['Done', 'Review / QA', 'In progress', 'To do'].map((g) => <span key={g}><i style={{ background: GROUP_COLORS[g] }} />{g}</span>)}</div>
+        <StackedArea days={r.cfd.days} series={r.cfd.series} colors={GROUP_COLORS} />
+      </section>
+
+      <section className="card" id="cycle">
+        <h2>Cycle time: {r.cycle.median === null ? 'no items finished in this period' : `half of the work finishes within ${r.cycle.median} days`}</h2>
+        <p className="sum">Each dot is an item finished in the period, placed by finish date and the days it took from first moving into progress.{r.cycle.p85 !== null ? ` Use the 85% line as a delivery promise: "most items are done within ${r.cycle.p85} days".` : ''}{r.cycle.leadFallback ? ` ${r.cycle.leadFallback} item${r.cycle.leadFallback > 1 ? 's have' : ' has'} no status history, so ${r.cycle.leadFallback > 1 ? 'they are' : 'it is'} measured from creation (orange).` : ''}</p>
+        <CycleScatter items={r.cycle.items} median={r.cycle.median} p85={r.cycle.p85} start={r.period.start} end={r.period.end} />
+      </section>
+
+      <section className="card" id="aging">
+        <h2>Work item age: {r.aging.filter((a) => a.over).length ? `${r.aging.filter((a) => a.over).length} item${r.aging.filter((a) => a.over).length > 1 ? 's are' : ' is'} older than usual` : 'nothing is stuck'}</h2>
+        <p className="sum">Started items that aren't done yet, oldest first. Red means older than {r.cycle.p85 ?? '—'} days, the 85th percentile cycle time.</p>
+        {r.aging.length ? (
+          <table className="stack">
+            <thead><tr><th>Key</th><th>Summary</th><th>Status</th><th>Assignee</th><th>Age</th></tr></thead>
+            <tbody>
+              {r.aging.map((a) => (
+                <tr key={a.key}>
+                  <td className="key"><a href={a.url} target="_blank" rel="noreferrer">{a.key}</a></td>
+                  <td>{a.summary}</td>
+                  <td><span className={`tag ${a.group === 'Review / QA' ? 'rev' : 'fly'}`}>{a.status}</span></td>
+                  <td>{a.assignee}</td>
+                  <td className="nowrap"><span className="agebar"><i style={{ width: (a.ageDays / maxAge) * 100 + '%', background: a.over ? 'var(--rust)' : 'var(--fly)' }} /></span> {a.ageDays}d</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <p className="muted">Nothing is in progress.</p>}
+      </section>
+
+      <section className="card" id="intake">
+        <h2>Created vs finished per week</h2>
+        <p className="sum">If new work keeps arriving faster than it is finished, the backlog grows and lead times stretch.</p>
+        <div className="legend"><span><i style={{ background: 'var(--fly)' }} />Created</span><span><i style={{ background: 'var(--done)' }} />Finished</span></div>
+        <GroupedBars height={240} valueLabels="none" series={[{ key: 'created', label: 'Created', color: 'var(--fly)' }, { key: 'done', label: 'Finished', color: 'var(--done)' }]}
+          rows={r.weekly.map((w) => ({ label: w.label, short: w.label.split(' ')[0], tipTitle: `Week of ${w.label}`, values: { created: w.created, done: w.done } }))} />
+      </section>
+
+      <section className="card" id="tis">
+        <h2>Average days in each status</h2>
+        <p className="sum">Across open items and items finished in the period. Long waits in review or QA are the usual bottleneck.</p>
+        <div className="rows">
+          {r.timeInStatus.map((t) => {
+            const max = Math.max(...r.timeInStatus.map((x) => x.avgDays), 1);
+            return <div className="row" key={t.name}><span>{t.name}</span><div className="bar"><i style={{ width: (t.avgDays / max) * 100 + '%', background: GROUP_COLORS[t.cat === 'new' ? 'To do' : /review|qa|test|verif|uat|approv/i.test(t.name) ? 'Review / QA' : 'In progress'] }} /></div><span className="n">{t.avgDays}d</span></div>;
+          })}
+          {!r.timeInStatus.length && <p className="muted">No status history available.{cu ? ' Turn on the Time in Status ClickApp for this Space to see it.' : ''}</p>}
+        </div>
+      </section>
+
+      <section className="card" id="features">
+        <h2>Feature-wise estimated vs actual</h2>
+        <p className="sum">Open work plus work finished in the period, grouped by {cu ? 'Epic/Feature/Module field or parent task' : 'epic'}.</p>
+        <div className="legend"><span><i style={{ background: 'var(--grey)' }} />Estimated {r.featureMode}</span><span><i style={{ background: 'var(--done)' }} />{r.featureMode === 'hours' ? 'Tracked hours' : r.featureMode === 'points' ? 'Points delivered' : 'Items done'}</span>{r.featureMode === 'hours' && <span><i style={{ background: 'var(--rust)' }} />Over estimate</span>}</div>
+        {r.features.length ? <FeatureBars features={r.features} unit={r.featureMode} /> : <p className="muted">No items.</p>}
+      </section>
+
+      <section className="card" id="bugs">
+        <h2>Bugs: {r.bugTotals.created} raised, {r.bugTotals.resolved} resolved in the last 5 months</h2>
+        <div className="legend"><span><i style={{ background: 'var(--rust)' }} />Created</span><span><i style={{ background: 'var(--done)' }} />Resolved</span></div>
+        <GroupedBars height={220} valueLabels="none" series={[{ key: 'created', label: 'Created', color: 'var(--rust)' }, { key: 'resolved', label: 'Resolved', color: 'var(--done)' }]}
+          rows={r.bugsByMonth.map((m) => ({ label: m.label, values: { created: m.created, resolved: m.resolved } }))} />
+      </section>
+
+      {r.fixes.length > 0 && (
+        <section className="card" id="actions">
+          <h2>What to fix next</h2>
+          <div className="fix">{r.fixes.map((f) => <div key={f.title}><b>{f.title}</b><p>{f.body}</p></div>)}</div>
+        </section>
+      )}
+
+      <section className="card">
+        <h2>How the numbers are counted</h2>
+        <dl className="defs">
+          <dt>Kanban mode</dt><dd>Used automatically because this {tool} {cu ? 'folder/list' : 'board'} has no sprints.</dd>
+          <dt>Throughput</dt><dd>Items moved to a done/closed status, per week or in the selected period.</dd>
+          <dt>Cycle time</dt><dd>Days from an item's first move into an in-progress status until it was done. Items with no status history are measured from creation.</dd>
+          <dt>Work item age</dt><dd>Days since an open item first moved into progress.</dd>
+          <dt>Cumulative flow</dt><dd>Status groups: To do (not started), In progress, Review / QA (statuses named review, QA, test, verify, UAT or approval), Done.</dd>
+          <dt>Created vs finished</dt><dd>Items created each week versus items finished that week.</dd>
+        </dl>
+      </section>
+    </article>
+  );
+}
+
+function KanbanIssues({ r }) {
+  const [f, setF] = useState('open');
+  const subs = r.issues.filter((i) => i.parentKey).length;
+  const bugs = r.issues.filter((i) => /bug|defect/i.test(i.type)).length;
+  const list = useMemo(() => r.issues.filter((i) =>
+    f === 'all' || (f === 'open' && i.cat !== 'done') || (f === 'wip' && i.cat === 'indeterminate') || (f === 'done' && i.cat === 'done') || (f === 'bug' && /bug|defect/i.test(i.type)) || (f === 'sub' && i.parentKey)), [r, f]);
+  const filters = [['open', `Open ${r.kpis.open}`], ['wip', `In progress ${r.kpis.wip}`], ['done', `Finished ${r.kpis.throughput}`], ['bug', `Bugs ${bugs}`], ...(subs ? [['sub', `Subtasks ${subs}`]] : []), ['all', `All ${r.issues.length}`]];
+  return (
+    <>
+      <h3>Items</h3>
+      <div className="filters" role="group" aria-label="Filter items">
+        {filters.map(([key, label]) => <button key={key} aria-pressed={f === key} onClick={() => setF(key)}>{label}</button>)}
+      </div>
+      <table className="stack">
+        <thead><tr><th>Key</th><th>Summary</th><th>Type</th><th>Status</th><th>Assignee</th><th>Epic</th><th>Done</th></tr></thead>
+        <tbody>
+          {list.map((i) => (
+            <tr key={i.key}>
+              <td className="key"><a href={i.url} target="_blank" rel="noreferrer">{i.key}</a></td>
+              <td>{i.parentKey && <span className="sub muted small">↳ Subtask of {i.parentSummary || i.parentKey}</span>}{i.summary}</td>
+              <td>{i.type}</td>
+              <td><span className={`tag ${/review|qa|test/i.test(i.status) && i.cat !== 'done' ? 'rev' : catClass[i.cat]}`}>{i.status}</span></td>
+              <td>{i.assignee}</td><td>{i.epic || '—'}</td><td className="nowrap">{i.done ? fmtDate(i.done) : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!list.length && <p className="muted">Nothing here.</p>}
+    </>
   );
 }

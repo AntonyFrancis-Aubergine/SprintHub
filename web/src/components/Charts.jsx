@@ -12,6 +12,8 @@ function useWidth() {
   return [ref, w];
 }
 
+const fmtTick = (t) => (Number.isInteger(t) ? t : Math.round(t * 10) / 10);
+
 function niceMax(v) {
   if (v <= 0) return 4;
   const step = [1, 2, 2.5, 5, 10].map((m) => m * 10 ** Math.floor(Math.log10(v / 4))).find((s) => s * 4 >= v);
@@ -42,7 +44,7 @@ export function GroupedBars({ rows, series, height = 300, valueLabels = 'last' }
           {ticks.map((t) => (
             <g key={t}>
               <line x1={m.l} x2={W - m.r} y1={y(t)} y2={y(t)} className="grid" />
-              <text x={m.l - 8} y={y(t) + 4} textAnchor="end">{Math.round(t)}</text>
+              <text x={m.l - 8} y={y(t) + 4} textAnchor="end">{fmtTick(t)}</text>
             </g>
           ))}
           {rows.map((r, i) => {
@@ -128,6 +130,79 @@ export function ReleaseTimeline({ releases, start, end }) {
               onMouseMove={(e) => { const b = ref.current.getBoundingClientRect(); setTip({ x: Math.min(e.clientX - b.left + 12, W - 240), y: 0, lines: [r.name, fmtDate(r.date, true)] }); }} />
           ))}
           {pending.length > 0 && <circle cx={W - pad - 4} cy={cy} r="7" className="rdot pending" />}
+        </svg>
+      )}
+      <Tip tip={tip} />
+    </div>
+  );
+}
+
+// Stacked area (cumulative flow). series: [{name, values[]}] bottom-to-top, colors: {name: css}
+export function StackedArea({ days, series, colors, height = 280 }) {
+  const [ref, W] = useWidth();
+  const [tip, setTip] = useState(null);
+  const H = height, m = { l: 34, r: 8, t: 12, b: 26 };
+  const w = Math.max(0, W - m.l - m.r), h = H - m.t - m.b;
+  const totals = days.map((_, i) => series.reduce((s, x) => s + x.values[i], 0));
+  const max = niceMax(Math.max(1, ...totals));
+  const x = (i) => m.l + (days.length > 1 ? (i / (days.length - 1)) * w : 0);
+  const y = (v) => m.t + h - (v / max) * h;
+  const stacks = [];
+  let base = days.map(() => 0);
+  for (const s of series) {
+    const top = base.map((b, i) => b + s.values[i]);
+    stacks.push({ s, base, top });
+    base = top;
+  }
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max);
+  const every = Math.max(1, Math.ceil(days.length / (W < 520 ? 4 : 8)));
+  return (
+    <div className="fig" ref={ref} style={{ height: H }} onMouseLeave={() => setTip(null)}>
+      {W > 0 && (
+        <svg width={W} height={H} role="img" aria-label="Cumulative flow diagram">
+          {ticks.map((t) => <g key={t}><line x1={m.l} x2={W - m.r} y1={y(t)} y2={y(t)} className="grid" /><text x={m.l - 8} y={y(t) + 4} textAnchor="end">{fmtTick(t)}</text></g>)}
+          {stacks.map(({ s, base: b, top }) => (
+            <path key={s.name} fill={colors[s.name]} stroke="var(--card)" strokeWidth="1"
+              d={`M${top.map((v, i) => `${x(i)},${y(v)}`).join(' L')} L${b.map((v, i) => `${x(i)},${y(v)}`).reverse().join(' L')} Z`} />
+          ))}
+          {days.map((d, i) => (i % every === 0 || i === days.length - 1) && <text key={d} x={x(i)} y={H - 6} textAnchor={i === 0 ? 'start' : i === days.length - 1 ? 'end' : 'middle'}>{fmtDate(d)}</text>)}
+          <rect x={m.l} y={m.t} width={w} height={h} fill="transparent"
+            onMouseMove={(e) => {
+              const b = ref.current.getBoundingClientRect();
+              const i = Math.max(0, Math.min(days.length - 1, Math.round(((e.clientX - b.left - m.l) / w) * (days.length - 1))));
+              setTip({ x: Math.min(e.clientX - b.left + 12, W - 180), y: Math.max(0, e.clientY - b.top - 90), lines: [fmtDate(days[i], true), ...series.slice().reverse().map((s) => `${s.name}: ${s.values[i]}`)] });
+            }} />
+        </svg>
+      )}
+      <Tip tip={tip} />
+    </div>
+  );
+}
+
+// Cycle-time scatter: x = finish date, y = days, with 50th / 85th percentile lines.
+export function CycleScatter({ items, median, p85, start, end, height = 280 }) {
+  const [ref, W] = useWidth();
+  const [tip, setTip] = useState(null);
+  const H = height, m = { l: 34, r: 60, t: 14, b: 26 };
+  const w = Math.max(0, W - m.l - m.r), h = H - m.t - m.b;
+  const t0 = Date.parse(start), t1 = Math.max(Date.parse(end), t0 + 864e5);
+  const max = niceMax(Math.max(1, ...items.map((c) => c.days), p85 || 0));
+  const x = (d) => m.l + ((Date.parse(d) - t0) / (t1 - t0)) * w;
+  const y = (v) => m.t + h - (v / max) * h;
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max);
+  return (
+    <div className="fig" ref={ref} style={{ height: H }} onMouseLeave={() => setTip(null)}>
+      {W > 0 && (
+        <svg width={W} height={H} role="img" aria-label="Cycle time scatter">
+          {ticks.map((t) => <g key={t}><line x1={m.l} x2={W - m.r} y1={y(t)} y2={y(t)} className="grid" /><text x={m.l - 8} y={y(t) + 4} textAnchor="end">{fmtTick(t)}</text></g>)}
+          {[[median, '50%'], [p85, '85%']].filter(([v]) => v !== null && v !== undefined).map(([v, l]) => (
+            <g key={l}><line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke="var(--ink)" strokeDasharray="4 4" strokeWidth="1" opacity="0.6" /><text x={W - m.r + 6} y={y(v) + 4} className="vlabel">{l} · {v}d</text></g>
+          ))}
+          {items.map((c) => (
+            <circle key={c.key} cx={x(c.done)} cy={y(c.days)} r="5" fill={c.lead ? 'var(--fly)' : 'var(--done)'} stroke="var(--card)" strokeWidth="2"
+              onMouseMove={(e) => { const b = ref.current.getBoundingClientRect(); setTip({ x: Math.min(e.clientX - b.left + 12, W - 240), y: Math.max(0, e.clientY - b.top - 60), lines: [c.key, c.summary.slice(0, 50), `${c.days} days · done ${fmtDate(c.done)}${c.lead ? ' (from creation)' : ''}`] }); }} />
+          ))}
+          <text x={m.l} y={H - 6}>{fmtDate(start)}</text><text x={W - m.r} y={H - 6} textAnchor="end">{fmtDate(end)}</text>
         </svg>
       )}
       <Tip tip={tip} />

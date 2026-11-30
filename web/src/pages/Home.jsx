@@ -42,7 +42,7 @@ export default function Home({ canAdd, isAdmin }) {
 function ProjectCard({ p }) {
   const s = p.summary;
   const k = s?.kpis;
-  const pct = k && k.issuesTotal ? Math.round((k.issuesDone / k.issuesTotal) * 100) : 0;
+  const pct = k && k.issuesTotal ? Math.round((k.issuesDone / k.issuesTotal) * 100) : 0; // sprint mode only
   return (
     <a className="pcard" href={`#/p/${p.id}`}>
       <div className="pcard-top">
@@ -50,7 +50,18 @@ function ProjectCard({ p }) {
         <span className="muted small">{p.source === 'clickup' ? `ClickUp · ${p.boardName}` : `Jira · ${p.projectKey || p.boardName} · ${p.site.replace('.atlassian.net', '')}`}</span>
       </div>
       {p.error && <p className="error small">{p.error}</p>}
-      {s && (
+      {s && p.mode === 'kanban' && (
+        <>
+          <div className="small"><b>Kanban</b> <span className="tag fly">last {s.period?.weeks || 4} weeks</span></div>
+          <dl className="mini">
+            <div><dt>Finished</dt><dd>{k.throughput}</dd></div>
+            <div><dt>In progress</dt><dd>{k.wip}</dd></div>
+            <div><dt>Cycle (median)</dt><dd>{k.cycleMedian ?? '—'}{k.cycleMedian !== null ? 'd' : ''}</dd></div>
+            <div><dt>Aging</dt><dd>{k.agingOver}</dd></div>
+          </dl>
+        </>
+      )}
+      {s && p.mode !== 'kanban' && (
         <>
           <div className="small">
             <b>{s.sprint.name}</b> <span className={`tag ${s.sprint.state === 'active' ? 'fly' : 'todo'}`}>{s.sprint.state}</span>
@@ -65,7 +76,7 @@ function ProjectCard({ p }) {
           </dl>
         </>
       )}
-      {!s && !p.error && <p className="muted small">No started sprints on this board yet.</p>}
+      {!s && !p.error && <p className="muted small">No data on this board yet.</p>}
     </a>
   );
 }

@@ -116,3 +116,4 @@ textarea{font:14px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:va
 textarea:focus-visible{outline:2px solid var(--done);outline-offset:2px}
 .row-actions{flex-wrap:wrap;align-items:center}
 .sub{display:block;margin-bottom:2px}
+.agebar{display:inline-block;width:90px;height:8px;border-radius:4px;background:var(--track);vertical-align:middle;overflow:hidden}.agebar i{display:block;height:100%}
