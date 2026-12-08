@@ -94,7 +94,7 @@ function AddProject({ onDone, isAdmin }) {
   return (
     <form className="card addform" onSubmit={submit}>
       <h2>Add a project</h2>
-      <p className="muted">Paste a <b>Jira</b> sprint board link (https://yourteam.atlassian.net/jira/software/projects/CR/boards/2) or a <b>ClickUp</b> sprint folder link (https://app.clickup.com/1234567/v/f/9011111/9010000). A link to any sprint list inside the folder works too.</p>
+      <p className="muted">Paste a <b>Jira</b> board link (scrum or Kanban) like https://yourteam.atlassian.net/jira/software/projects/CR/boards/2, or a <b>ClickUp</b> folder or list link (https://app.clickup.com/1234567/v/f/9011111/9010000). A link to any sprint list inside the folder works too.</p>
       <label>Jira board or ClickUp folder link<input required type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…atlassian.net/… or https://app.clickup.com/…" /></label>
       <label>Display name <span className="muted">(optional, defaults to the Jira project or ClickUp folder name)</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Cubii" /></label>
       {err && <p className="error">{err} {/connection/i.test(err) && isAdmin && <a href="#/settings">Open Settings</a>}</p>}

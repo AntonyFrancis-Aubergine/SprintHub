@@ -120,7 +120,7 @@ How ClickUp maps onto the report:
 
 ## Kanban boards (no sprints)
 
-If a ClickUp folder or list has no sprint dates, Sprint Hub switches to a **Kanban flow report** on its own. It has a period picker (last 1, 2, 4, 8 or 12 weeks) and shows:
+Jira **Kanban boards**, and ClickUp folders or lists with no sprint dates, get a **Kanban flow report** automatically. It has a period picker (last 1, 2, 4, 8 or 12 weeks) and shows:
 
 - **Throughput:** items finished per week, the Kanban version of velocity.
 - **Cumulative flow:** To do / In progress / Review & QA / Done, day by day.
@@ -131,7 +131,7 @@ If a ClickUp folder or list has no sprint dates, Sprint Hub switches to a **Kanb
 - **Feature-wise estimated vs actual** and **bugs**.
 - **What to fix next**, and a draft **project update email** in place of the sprint email.
 
-Cycle time and cumulative flow need ClickUp's **Time in Status** ClickApp. Without it, cycle time is measured from creation.
+For Jira this comes from each issue's status history. For ClickUp, cycle time and cumulative flow need the **Time in Status** ClickApp; without it, cycle time is measured from creation.
 
 ## Adding more projects
 

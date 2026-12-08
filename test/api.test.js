@@ -141,3 +141,22 @@ test('ClickUp: save token, add a sprint folder by link, load its report', async 
   assert.equal(rep.body.source, 'clickup');
   assert.ok(rep.body.sprint.name.startsWith('Sprint'));
 });
+
+test('Jira Kanban board: accepted on add, served as a Kanban flow report', async () => {
+  _resetJwksCache();
+  const kv = memoryKV();
+  const e = { ...env, SPRINTHUB: kv };
+  const admin = await idToken();
+  await call(e, 'saveConnection', { site: 'clockifyreports.atlassian.net', email: 'a@b.co', token: 't' }, admin);
+  const added = await call(e, 'addProject', { url: 'https://clockifyreports.atlassian.net/jira/software/projects/CUB/boards/5' }, admin);
+  assert.equal(added.status, 200, JSON.stringify(added.body));
+  assert.equal(JSON.parse(kv.m.get('project:clockifyreports-5')).boardType, 'kanban');
+  const rep = await call(e, 'getReport', { projectId: 'clockifyreports-5', weeks: 4 }, admin);
+  assert.equal(rep.status, 200, JSON.stringify(rep.body));
+  assert.equal(rep.body.mode, 'kanban');
+  assert.equal(rep.body.source, 'jira');
+  assert.equal(rep.body.kpis.wip, 1);
+  assert.equal(rep.body.aging[0].key, 'CUB-2');
+  assert.equal(rep.body.issues.find((i) => i.key === 'CUB-1').epic, 'Payments');
+  assert.equal(rep.body.issues[0].url, 'https://clockifyreports.atlassian.net/browse/CUB-2');
+});

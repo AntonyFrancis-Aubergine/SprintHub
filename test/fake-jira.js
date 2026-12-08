@@ -19,6 +19,21 @@ export function fakeJira() {
   const routes = {
     '/rest/agile/1.0/board/2/sprint': { values: sprints, isLast: true },
     '/rest/api/3/myself': { displayName: 'Antony Francis' },
+    '/rest/agile/1.0/board/5': { id: 5, name: 'Cubii-Kanban', type: 'kanban', location: { projectKey: 'CUB', projectName: 'Cubii' } },
+    '/rest/agile/1.0/board/5/configuration': { estimation: { type: 'none' } },
+    '/rest/agile/1.0/board/5/issue': (q) => {
+      assert.match(q.get('jql'), /statusCategory != Done OR resolved >= -\d+d/);
+      assert.equal(q.get('expand'), 'changelog');
+      return { isLast: true, issues: [
+        { key: 'CUB-1', fields: { summary: 'Checkout fix', issuetype: { name: 'Bug' }, status: { name: 'Done', statusCategory: { key: 'done' } }, assignee: { displayName: 'Rahul' }, created: '2026-11-20T10:00:00.000+0530', resolutiondate: '2026-11-27T10:00:00.000+0530', parent: { key: 'CUB-9', fields: { summary: 'Payments', issuetype: { name: 'Epic', hierarchyLevel: 1 } } } },
+          changelog: { histories: [
+            { created: '2026-11-24T10:00:00.000+0530', items: [{ field: 'status', fromString: 'To Do', toString: 'In Progress' }] },
+            { created: '2026-11-27T10:00:00.000+0530', items: [{ field: 'status', fromString: 'In Progress', toString: 'Done' }] },
+          ] } },
+        { key: 'CUB-2', fields: { summary: 'Onboarding copy', issuetype: { name: 'Task' }, status: { name: 'In Review', statusCategory: { key: 'indeterminate' } }, assignee: { displayName: 'Rahul' }, created: '2026-11-01T10:00:00.000+0530' },
+          changelog: { histories: [{ created: '2026-11-10T10:00:00.000+0530', items: [{ field: 'status', fromString: 'To Do', toString: 'In Review' }] }] } },
+      ] };
+    },
     '/rest/agile/1.0/board/2': { id: 2, name: 'Nexus- Operations Portal', type: 'scrum', location: { projectKey: 'CR', projectName: 'Nexus Operations Portal' } },
     '/rest/agile/1.0/board/2/configuration': { estimation: { type: 'field', field: { fieldId: 'customfield_10031' } } },
     '/rest/agile/1.0/sprint/72/issue': { issues: [
